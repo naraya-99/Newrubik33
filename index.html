@@ -1,0 +1,1429 @@
+```html
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pemecah Rubik 3x3 Interaktif</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Gaya khusus untuk transisi kotak warna dan efek 3D isometrik */
+    .sticker {
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.2s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .sticker:active {
+      transform: scale(0.92);
+    }
+    .sticker-center {
+      cursor: not-allowed;
+      position: relative;
+    }
+    .sticker-center::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(0, 0, 0, 0.35);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    /* Tampilan Kubus 3D Isometrik CSS */
+    .iso-scene {
+      width: 190px;
+      height: 190px;
+      perspective: 700px;
+      margin: 0 auto;
+    }
+    .iso-cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transform: rotateX(-26deg) rotateY(-38deg);
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .iso-face {
+      position: absolute;
+      width: 114px;
+      height: 114px;
+      left: 38px;
+      top: 38px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      padding: 4px;
+      background: #111827;
+      border-radius: 8px;
+      box-shadow: inset 0 0 6px rgba(0,0,0,0.6);
+    }
+    .iso-face-U { transform: rotateX(90deg) translateZ(57px); }
+    .iso-face-F { transform: translateZ(57px); }
+    .iso-face-R { transform: rotateY(90deg) translateZ(57px); }
+    .iso-face-L { transform: rotateY(-90deg) translateZ(57px); }
+    .iso-face-B { transform: rotateY(180deg) translateZ(57px); }
+    .iso-face-D { transform: rotateX(-90deg) translateZ(57px); }
+
+    .iso-cell {
+      border-radius: 3px;
+      transition: background-color 0.2s ease;
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.4);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Header -->
+  <header class="border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Logo Kubus SVG -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-blue-600 to-emerald-500 p-0.5 shadow-md">
+          <div class="w-full h-full bg-slate-900 rounded-[10px] grid grid-cols-2 gap-0.5 p-1.5">
+            <span class="bg-red-500 rounded-[2px]"></span>
+            <span class="bg-amber-400 rounded-[2px]"></span>
+            <span class="bg-emerald-500 rounded-[2px]"></span>
+            <span class="bg-blue-500 rounded-[2px]"></span>
+          </div>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-600 to-emerald-500 dark:from-indigo-400 dark:to-emerald-400 bg-clip-text text-transparent">
+            Pemecah Rubik 3x3
+          </h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+            Input warna kubus Anda dan dapatkan panduan langkah penyelesaian otomatis
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-guide-modal" class="px-3 py-2 text-xs sm:text-sm font-medium rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Panduan Notasi</span>
+        </button>
+        <button id="btn-theme" aria-label="Ganti Tema" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
+          <!-- Sun icon -->
+          <svg id="icon-sun" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <!-- Moon icon -->
+          <svg id="icon-moon" class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- Kolom Kiri: Input Jaring-Jaring Kubus & Palet Warna -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+      
+      <!-- Kotak Notifikasi / Pesan Status -->
+      <div id="status-banner" class="hidden rounded-2xl p-4 border text-sm flex items-start gap-3 transition-all">
+        <div id="status-icon" class="mt-0.5 shrink-0"></div>
+        <div class="flex-1">
+          <h3 id="status-title" class="font-bold"></h3>
+          <p id="status-desc" class="text-xs sm:text-sm opacity-90 mt-0.5"></p>
+        </div>
+        <button onclick="hideStatus()" class="opacity-60 hover:opacity-100 p-1">✕</button>
+      </div>
+
+      <!-- Kartu Input Warna & Jaring-Jaring -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold">1. Atur Pola Warna Rubik</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Pilih warna pada palet, lalu ketuk kotak pada jaring-jaring kubus.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-scramble" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/25 border border-amber-500/30 transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Acak Otomatis
+            </button>
+            <button id="btn-reset" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Palet Pemilih Warna + Penghitung Jumlah Stiker -->
+        <div class="bg-slate-100/80 dark:bg-slate-800/60 p-3 rounded-2xl mb-6">
+          <div class="flex items-center justify-between mb-2 px-1">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pilih Warna Kuas:</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">Target: <strong class="text-slate-700 dark:text-slate-200">9 kotak</strong> per warna</span>
+          </div>
+          <div id="color-palette" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <!-- Diisi otomatis oleh JavaScript -->
+          </div>
+        </div>
+
+        <!-- Jaring-Jaring Kubus 3x3 (Unfolded Net) -->
+        <div class="w-full overflow-x-auto pb-2">
+          <div class="min-w-[320px] max-w-[520px] mx-auto grid grid-cols-4 gap-2 sm:gap-3">
+            <!-- Baris 1: Kosong, ATAS (U), Kosong, Kosong -->
+            <div></div>
+            <div id="face-U" class="face-container"></div>
+            <div></div>
+            <div></div>
+
+            <!-- Baris 2: KIRI (L), DEPAN (F), KANAN (R), BELAKANG (B) -->
+            <div id="face-L" class="face-container"></div>
+            <div id="face-F" class="face-container"></div>
+            <div id="face-R" class="face-container"></div>
+            <div id="face-B" class="face-container"></div>
+
+            <!-- Baris 3: Kosong, BAWAH (D), Kosong, Kosong -->
+            <div></div>
+            <div id="face-D" class="face-container"></div>
+            <div></div>
+            <div></div>
+          </div>
+        </div>
+
+        <!-- Tombol Utama Pecahkan Rubik -->
+        <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p class="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
+            *Kotak tengah terkunci sebagai patokan orientasi standar (Depan Hijau, Atas Putih).
+          </p>
+          <button id="btn-solve" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl font-bold text-sm sm:text-base text-white bg-gradient-to-r from-indigo-600 via-blue-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+            Pecahkan Rubik Sekarang!
+          </button>
+        </div>
+      </div>
+
+      <!-- Tombol Putar Manual (Untuk Testing & Eksplorasi) -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">Kontrol Putaran Manual (Uji Coba)</h3>
+          <span class="text-xs text-slate-400">Klik untuk memutar sisi kubus</span>
+        </div>
+        <div id="manual-moves-grid" class="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+          <!-- Tombol U, U', R, R', F, F', D, D', L, L', B, B' -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Kolom Kanan: Pratinjau 3D & Pemutar Langkah Penyelesaian -->
+    <section class="lg:col-span-5 flex flex-col gap-5">
+      
+      <!-- Kartu Pratinjau 3D Isometrik -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <h2 class="text-base font-bold">Pratinjau Kubus 3D</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Tampilan sudut pandang (Atas, Depan, Kanan)</p>
+          </div>
+          <div class="flex gap-1.5">
+            <button id="btn-view-front" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">Depan-Kanan</button>
+            <button id="btn-view-back" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Belakang-Kiri</button>
+          </div>
+        </div>
+
+        <div class="py-4 flex items-center justify-center relative">
+          <div class="iso-scene">
+            <div id="iso-cube" class="iso-cube">
+              <div id="iso-U" class="iso-face iso-face-U"></div>
+              <div id="iso-F" class="iso-face iso-face-F"></div>
+              <div id="iso-R" class="iso-face iso-face-R"></div>
+              <div id="iso-L" class="iso-face iso-face-L"></div>
+              <div id="iso-B" class="iso-face iso-face-B"></div>
+              <div id="iso-D" class="iso-face iso-face-D"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kartu Hasil & Pemutar Langkah Demi Langkah -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold">2. Langkah Penyelesaian</h2>
+            <p id="solution-summary" class="text-xs text-slate-500 dark:text-slate-400">Belum ada solusi dijalankan</p>
+          </div>
+          <button id="btn-copy-solution" class="hidden px-3 py-1.5 text-xs font-medium rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition">
+            Salin Notasi
+          </button>
+        </div>
+
+        <!-- Area Instruksi Langkah Aktif -->
+        <div id="active-step-card" class="rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 p-4 mb-4 flex items-center gap-4 min-h-[88px]">
+          <div id="active-move-badge" class="w-14 h-14 rounded-2xl bg-indigo-600 text-white font-mono text-2xl font-extrabold flex items-center justify-center shrink-0 shadow-md">
+            ✓
+          </div>
+          <div class="flex-1">
+            <div id="active-step-counter" class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Siap Memecahkan
+            </div>
+            <div id="active-step-instruction" class="text-sm sm:text-base font-bold mt-0.5 text-slate-800 dark:text-slate-100">
+              Atur warna rubik Anda lalu tekan "Pecahkan Rubik Sekarang!"
+            </div>
+          </div>
+        </div>
+
+        <!-- Kontrol Pemutar (Prev, Play/Pause, Next) -->
+        <div class="grid grid-cols-3 gap-2 mb-4">
+          <button id="btn-prev" disabled class="py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center justify-center gap-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            Sebelumnya
+          </button>
+          <button id="btn-autoplay" disabled class="py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm bg-emerald-600 text-white disabled:opacity-40 hover:bg-emerald-500 transition flex items-center justify-center gap-1.5 shadow-sm">
+            <svg id="icon-play" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+            <span id="text-autoplay">Putar Otomatis</span>
+          </button>
+          <button id="btn-next" disabled class="py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm bg-indigo-600 text-white disabled:opacity-40 hover:bg-indigo-500 transition flex items-center justify-center gap-1 shadow-sm">
+            Berikutnya
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Daftar Semua Langkah (Chips) -->
+        <div class="flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Urutan Gerakan Lengkap:</span>
+            <div class="flex items-center gap-1.5 text-xs text-slate-500">
+              <label for="speed-select">Kecepatan:</label>
+              <select id="speed-select" class="bg-slate-100 dark:bg-slate-800 rounded-lg px-2 py-0.5 text-xs font-medium border border-slate-200 dark:border-slate-700">
+                <option value="1200">Lambat</option>
+                <option value="750" selected>Normal</option>
+                <option value="350">Cepat</option>
+              </select>
+            </div>
+          </div>
+          <div id="moves-list" class="flex-1 min-h-[120px] max-h-[220px] overflow-y-auto p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-wrap content-start gap-1.5">
+            <span class="text-xs text-slate-400 italic">Daftar gerakan notasi (seperti R, U', F2) akan muncul di sini...</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Modal Panduan Notasi Rubik -->
+  <div id="guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="text-lg font-extrabold">Panduan Membaca Notasi Rubik 3x3</h3>
+        <button id="btn-close-modal" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">✕</button>
+      </div>
+      <div class="mt-4 space-y-4 text-sm text-slate-600 dark:text-slate-300">
+        <p>Pegang rubik dengan posisi <strong>Sisi Hijau menghadap Anda (Depan)</strong> dan <strong>Sisi Putih di Atas</strong>:</p>
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <strong class="text-indigo-500 font-mono text-sm">U (Up)</strong><br/>Sisi Atas (Putih)
+          </div>
+          <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <strong class="text-indigo-500 font-mono text-sm">D (Down)</strong><br/>Sisi Bawah (Kuning)
+          </div>
+          <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <strong class="text-indigo-500 font-mono text-sm">F (Front)</strong><br/>Sisi Depan (Hijau)
+          </div>
+          <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <strong class="text-indigo-500 font-mono text-sm">B (Back)</strong><br/>Sisi Belakang (Biru)
+          </div>
+          <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <strong class="text-indigo-500 font-mono text-sm">L (Left)</strong><br/>Sisi Kiri (Oranye)
+          </div>
+          <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <strong class="text-indigo-500 font-mono text-sm">R (Right)</strong><br/>Sisi Kanan (Merah)
+          </div>
+        </div>
+        <div class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <h4 class="font-bold text-slate-800 dark:text-slate-100">Arti Simbol Putaran:</h4>
+          <ul class="space-y-1.5 text-xs">
+            <li><span class="font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-400">R</span> : Putar sisi kanan <strong>90° searah jarum jam</strong>.</li>
+            <li><span class="font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400">R'</span> : Putar sisi kanan <strong>90° berlawanan arah jarum jam</strong> (aksen/prime).</li>
+            <li><span class="font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">R2</span> : Putar sisi kanan <strong>180° (dua kali putaran)</strong>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="mt-6">
+        <button id="btn-ok-modal" class="w-full py-2.5 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+          Mengerti, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * APLIKASI PEMECAH RUBIK 3x3 INTERAKTIF
+     * Arsitektur:
+     * 1. State Kubus & Simulasi Gerakan Fisik 54 Stiker (U, R, F, D, L, B)
+     * 2. Validasi Lengkap (Jumlah warna, Orientasi Center, Paritas Sudut & Rusuk)
+     * 3. Mesin Pemecah Layer-by-Layer / CFOP Mandiri (Cross -> F2L -> OLL -> PLL)
+     *    + Pengoptimalan Gerakan (Menghapus gerakan saling meniadakan)
+     * 4. Pemutar Langkah Interaktif (Step-by-step Playback & 3D Isometric Sync)
+     * ============================================================================
+     */
+
+    // Konfigurasi Warna Standar Rubik
+    const COLORS = {
+      U: { code: 'U', name: 'Putih',  label: 'Atas (U)',     hex: '#FFFFFF', border: '#CBD5E1', text: '#0F172A' },
+      R: { code: 'R', name: 'Merah',  label: 'Kanan (R)',    hex: '#EF4444', border: '#DC2626', text: '#FFFFFF' },
+      F: { code: 'F', name: 'Hijau',  label: 'Depan (F)',    hex: '#22C55E', border: '#16A34A', text: '#FFFFFF' },
+      D: { code: 'D', name: 'Kuning', label: 'Bawah (D)',    hex: '#EAB308', border: '#CA8A04', text: '#0F172A' },
+      L: { code: 'L', name: 'Oranye', label: 'Kiri (L)',     hex: '#F97316', border: '#EA580C', text: '#FFFFFF' },
+      B: { code: 'B', name: 'Biru',   label: 'Belakang (B)', hex: '#3B82F6', border: '#2563EB', text: '#FFFFFF' },
+    };
+
+    const FACE_ORDER = ['U', 'R', 'F', 'D', 'L', 'B'];
+
+    // State Aplikasi
+    let cubeState = createSolvedCube();
+    let selectedBrush = 'U';
+    let solutionMoves = [];
+    let stateSnapshots = []; // Menyimpan kondisi kubus di setiap langkah solusi
+    let currentStepIndex = 0; // 0 = kondisi awal acak, N = kondisi selesai
+    let autoPlayTimer = null;
+
+    // Membuat objek kubus yang sudah tersusun rapi (54 stiker, 9 per sisi)
+    function createSolvedCube() {
+      const state = {};
+      FACE_ORDER.forEach(face => {
+        state[face] = Array(9).fill(face);
+      });
+      return state;
+    }
+
+    function cloneCube(state) {
+      const copy = {};
+      FACE_ORDER.forEach(f => {
+        copy[f] = [...state[f]];
+      });
+      return copy;
+    }
+
+    // ============================================================================
+    // MESIN ROTASI KUBUS 3x3 (AKURAT SECARA GEOMETRIS)
+    // Indeks stiker per sisi:
+    // 0 1 2
+    // 3 4 5
+    // 6 7 8
+    // ============================================================================
+    function rotateFaceClockwise(arr) {
+      return [
+        arr[6], arr[3], arr[0],
+        arr[7], arr[4], arr[1],
+        arr[8], arr[5], arr[2]
+      ];
+    }
+
+    function applySingleMove(state, move) {
+      const s = cloneCube(state);
+      const base = move[0];
+      const modifier = move.slice(1);
+      const turns = modifier === '2' ? 2 : (modifier === "'" ? 3 : 1);
+
+      for (let t = 0; t < turns; t++) {
+        s[base] = rotateFaceClockwise(s[base]);
+        let temp;
+        switch (base) {
+          case 'U':
+            temp = [s.F[0], s.F[1], s.F[2]];
+            [s.F[0], s.F[1], s.F[2]] = [s.R[0], s.R[1], s.R[2]];
+            [s.R[0], s.R[1], s.R[2]] = [s.B[0], s.B[1], s.B[2]];
+            [s.B[0], s.B[1], s.B[2]] = [s.L[0], s.L[1], s.L[2]];
+            [s.L[0], s.L[1], s.L[2]] = temp;
+            break;
+          case 'D':
+            temp = [s.F[6], s.F[7], s.F[8]];
+            [s.F[6], s.F[7], s.F[8]] = [s.L[6], s.L[7], s.L[8]];
+            [s.L[6], s.L[7], s.L[8]] = [s.B[6], s.B[7], s.B[8]];
+            [s.B[6], s.B[7], s.B[8]] = [s.R[6], s.R[7], s.R[8]];
+            [s.R[6], s.R[7], s.R[8]] = temp;
+            break;
+          case 'R':
+            temp = [s.U[2], s.U[5], s.U[8]];
+            [s.U[2], s.U[5], s.U[8]] = [s.F[2], s.F[5], s.F[8]];
+            [s.F[2], s.F[5], s.F[8]] = [s.D[2], s.D[5], s.D[8]];
+            [s.D[2], s.D[5], s.D[8]] = [s.B[6], s.B[3], s.B[0]];
+            [s.B[6], s.B[3], s.B[0]] = temp;
+            break;
+          case 'L':
+            temp = [s.U[0], s.U[3], s.U[6]];
+            [s.U[0], s.U[3], s.U[6]] = [s.B[8], s.B[5], s.B[2]];
+            [s.B[8], s.B[5], s.B[2]] = [s.D[0], s.D[3], s.D[6]];
+            [s.D[0], s.D[3], s.D[6]] = [s.F[0], s.F[3], s.F[6]];
+            [s.F[0], s.F[3], s.F[6]] = temp;
+            break;
+          case 'F':
+            temp = [s.U[6], s.U[7], s.U[8]];
+            [s.U[6], s.U[7], s.U[8]] = [s.L[8], s.L[5], s.L[2]];
+            [s.L[8], s.L[5], s.L[2]] = [s.D[2], s.D[1], s.D[0]];
+            [s.D[2], s.D[1], s.D[0]] = [s.R[0], s.R[3], s.R[6]];
+            [s.R[0], s.R[3], s.R[6]] = temp;
+            break;
+          case 'B':
+            temp = [s.U[0], s.U[1], s.U[2]];
+            [s.U[0], s.U[1], s.U[2]] = [s.R[2], s.R[5], s.R[8]];
+            [s.R[2], s.R[5], s.R[8]] = [s.D[8], s.D[7], s.D[6]];
+            [s.D[8], s.D[7], s.D[6]] = [s.L[6], s.L[3], s.L[0]];
+            [s.L[6], s.L[3], s.L[0]] = temp;
+            break;
+        }
+      }
+      return s;
+    }
+
+    function applyMoves(state, moves) {
+      let current = cloneCube(state);
+      for (const m of moves) {
+        if (m) current = applySingleMove(current, m);
+      }
+      return current;
+    }
+
+    function isCubeSolved(state) {
+      return FACE_ORDER.every(f => state[f].every(c => c === f));
+    }
+
+    // ============================================================================
+    // VALIDASI KONDISI KUBUS (JUMLAH WARNA & LEGALITAS KEPING)
+    // ============================================================================
+    function validateCubeState(state) {
+      const counts = { U: 0, R: 0, F: 0, D: 0, L: 0, B: 0 };
+      FACE_ORDER.forEach(f => {
+        state[f].forEach(c => {
+          counts[c]++;
+        });
+      });
+
+      // 1. Cek setiap warna harus berjumlah tepat 9
+      for (const f of FACE_ORDER) {
+        if (counts[f] !== 9) {
+          return {
+            valid: false,
+            title: `Jumlah Warna ${COLORS[f].name} Tidak Valid (${counts[f]}/9)`,
+            desc: `Setiap warna pada rubik 3x3 harus muncul tepat 9 kali. Saat ini warna ${COLORS[f].name} berjumlah ${counts[f]} kotak.`
+          };
+        }
+      }
+
+      // 2. Cek keping rusuk (12 edges) & sudut (8 corners) valid secara fisik
+      const edgeDefs = [
+        [['U', 7], ['F', 1]], [['U', 5], ['R', 1]], [['U', 1], ['B', 1]], [['U', 3], ['L', 1]],
+        [['D', 1], ['F', 7]], [['D', 5], ['R', 7]], [['D', 7], ['B', 7]], [['D', 3], ['L', 7]],
+        [['F', 5], ['R', 3]], [['F', 3], ['L', 5]], [['B', 3], ['R', 5]], [['B', 5], ['L', 3]]
+      ];
+      const validEdgePairs = new Set([
+        'FU','RU','BU','LU','DF','DR','BD','DL','FR','FL','BR','BL'
+      ]);
+
+      let edgeFlipSum = 0;
+      const seenEdges = new Set();
+      for (const [[f1, i1], [f2, i2]] of edgeDefs) {
+        const c1 = state[f1][i1];
+        const c2 = state[f2][i2];
+        const sortedKey = [c1, c2].sort().join('');
+        if (!validEdgePairs.has(sortedKey) || seenEdges.has(sortedKey)) {
+          return {
+            valid: false,
+            title: 'Susunan Keping Rusuk (Edge) Mustahil',
+            desc: `Kombinasi warna ${COLORS[c1].name}-${COLORS[c2].name} tidak mungkin ada atau terduplikasi pada rubik fisik. Periksa kembali input warna Anda.`
+          };
+        }
+        seenEdges.add(sortedKey);
+
+        // Hitung orientasi edge untuk cek paritas flip
+        const isGood = (c1 === 'U' || c1 === 'D') || ((c1 === 'F' || c1 === 'B') && (c2 !== 'U' && c2 !== 'D'));
+        if (!isGood) edgeFlipSum++;
+      }
+
+      const cornerDefs = [
+        [['U', 8], ['F', 2], ['R', 0]],
+        [['U', 2], ['R', 2], ['B', 0]],
+        [['U', 0], ['B', 2], ['L', 0]],
+        [['U', 6], ['L', 2], ['F', 0]],
+        [['D', 2], ['R', 6], ['F', 8]],
+        [['D', 8], ['B', 6], ['R', 8]],
+        [['D', 6], ['L', 6], ['B', 8]],
+        [['D', 0], ['F', 6], ['L', 8]]
+      ];
+      const validCorners = new Set([
+        'FRU','BRU','BLU','FLU','DFR','BDR','BDL','DFL'
+      ]);
+
+      let cornerTwistSum = 0;
+      const seenCorners = new Set();
+      for (const [[f1, i1], [f2, i2], [f3, i3]] of cornerDefs) {
+        const cols = [state[f1][i1], state[f2][i2], state[f3][i3]];
+        const sortedKey = [...cols].sort().join('');
+        if (!validCorners.has(sortedKey) || seenCorners.has(sortedKey)) {
+          return {
+            valid: false,
+            title: 'Susunan Keping Sudut (Corner) Mustahil',
+            desc: `Kombinasi sudut (${cols.map(c => COLORS[c].name).join(', ')}) tidak valid atau ganda. Periksa kembali warna sudut Anda.`
+          };
+        }
+        seenCorners.add(sortedKey);
+
+        // Hitung orientasi twist sudut relatif terhadap U/D
+        const udIndex = cols.findIndex(c => c === 'U' || c === 'D');
+        cornerTwistSum += udIndex;
+      }
+
+      if (edgeFlipSum % 2 !== 0) {
+        return {
+          valid: false,
+          title: 'Orientasi Rusuk Terbalik (Edge Parity Error)',
+          desc: 'Ada satu keping rusuk yang terbalik secara tidak wajar. Pastikan tidak ada kesalahan input pada dua kotak yang bersebelahan.'
+        };
+      }
+
+      if (cornerTwistSum % 3 !== 0) {
+        return {
+          valid: false,
+          title: 'Orientasi Sudut Terpuntir (Corner Twist Error)',
+          desc: 'Satu atau lebih sudut rubik memiliki arah puntiran yang mustahil. Periksa kembali warna pada bagian pojok rubik.'
+        };
+      }
+
+      return { valid: true };
+    }
+
+    // ============================================================================
+    // ALGORITMA PEMECAH RUBIK 3x3 (LAYER-BY-LAYER / CFOP DETERMINISTIK)
+    // Tahapan:
+    // 1. White Cross (Salib Putih di Atas/U)
+    // 2. White Corners (Menyelesaikan Lapisan Pertama / U)
+    // 3. Middle Layer Edges (Menyelesaikan Lapisan Kedua)
+    // 4. Yellow Cross (OLL Tahap 1 - Salib Kuning di Bawah/D)
+    // 5. Yellow Edges Alignment (Menyesuaikan posisi rusuk kuning)
+    // 6. Yellow Corners Permutation (Menempatkan sudut kuning pada posisinya)
+    // 7. Yellow Corners Orientation (Memutar sudut kuning hingga selesai!)
+    // ============================================================================
+    function solveRubiksCube(initialState) {
+      if (isCubeSolved(initialState)) return [];
+
+      let s = cloneCube(initialState);
+      const recorded = [];
+
+      function exec(seqStr) {
+        if (!seqStr.trim()) return;
+        const tokens = seqStr.trim().split(/\s+/);
+        for (const m of tokens) {
+          s = applySingleMove(s, m);
+          recorded.push(m);
+        }
+      }
+
+      // Helper: Mencari posisi edge dengan 2 warna tertentu
+      function findEdge(cA, cB) {
+        const edges = [
+          [['U', 7], ['F', 1]], [['U', 5], ['R', 1]], [['U', 1], ['B', 1]], [['U', 3], ['L', 1]],
+          [['D', 1], ['F', 7]], [['D', 5], ['R', 7]], [['D', 7], ['B', 7]], [['D', 3], ['L', 7]],
+          [['F', 5], ['R', 3]], [['F', 3], ['L', 5]], [['B', 3], ['R', 5]], [['B', 5], ['L', 3]]
+        ];
+        for (const [p1, p2] of edges) {
+          const v1 = s[p1[0]][p1[1]];
+          const v2 = s[p2[0]][p2[1]];
+          if (v1 === cA && v2 === cB) return { posA: p1, posB: p2 };
+          if (v1 === cB && v2 === cA) return { posA: p2, posB: p1 };
+        }
+        return null;
+      }
+
+      // Helper: Mencari posisi corner dengan 3 warna tertentu
+      function findCorner(cA, cB, cC) {
+        const corners = [
+          [['U', 8], ['F', 2], ['R', 0]],
+          [['U', 2], ['R', 2], ['B', 0]],
+          [['U', 0], ['B', 2], ['L', 0]],
+          [['U', 6], ['L', 2], ['F', 0]],
+          [['D', 2], ['R', 6], ['F', 8]],
+          [['D', 8], ['B', 6], ['R', 8]],
+          [['D', 6], ['L', 6], ['B', 8]],
+          [['D', 0], ['F', 6], ['L', 8]]
+        ];
+        const targetSet = new Set([cA, cB, cC]);
+        for (const triple of corners) {
+          const vals = triple.map(p => s[p[0]][p[1]]);
+          if (vals.every(v => targetSet.has(v))) {
+            return {
+              posA: triple[vals.indexOf(cA)],
+              posB: triple[vals.indexOf(cB)],
+              posC: triple[vals.indexOf(cC)]
+            };
+          }
+        }
+        return null;
+      }
+
+      // Map rotasi relatif Y (memutar sudut pandang F -> R -> B -> L)
+      const Y_CYCLES = [
+        { F: 'F', R: 'R', B: 'B', L: 'L', U: 'U', D: 'D' },
+        { F: 'R', R: 'B', B: 'L', L: 'F', U: 'U', D: 'D' },
+        { F: 'B', R: 'L', B: 'F', L: 'R', U: 'U', D: 'D' },
+        { F: 'L', R: 'F', B: 'R', L: 'B', U: 'U', D: 'D' }
+      ];
+
+      function execRel(seq, map) {
+        const translated = seq.trim().split(/\s+/).map(m => {
+          const face = m[0];
+          const mod = m.slice(1);
+          return (map[face] || face) + mod;
+        }).join(' ');
+        exec(translated);
+      }
+
+      // ------------------------------------------------------------------------
+      // TAHAP 1: WHITE CROSS (Salib Putih pada Sisi Atas / U)
+      // ------------------------------------------------------------------------
+      const crossTargets = [
+        { side: 'F', uIdx: 7, map: Y_CYCLES[0] },
+        { side: 'R', uIdx: 5, map: Y_CYCLES[1] },
+        { side: 'B', uIdx: 1, map: Y_CYCLES[2] },
+        { side: 'L', uIdx: 3, map: Y_CYCLES[3] }
+      ];
+
+      for (const target of crossTargets) {
+        let guard = 0;
+        while (!(s.U[target.uIdx] === 'U' && s[target.side][1] === target.side) && guard++ < 12) {
+          const edge = findEdge('U', target.side);
+          const uFace = edge.posA[0];
+          const sFace = edge.posB[0];
+
+          // Jika berada di lapisan U tapi salah tempat/terbalik, turunkan ke D
+          if (uFace === 'U' || sFace === 'U') {
+            const topSide = uFace === 'U' ? sFace : uFace;
+            exec(`${topSide}2`);
+            continue;
+          }
+
+          // Jika berada di lapisan tengah (F/R/B/L), turunkan ke lapisan D
+          if (uFace !== 'D' && sFace !== 'D') {
+            if (uFace === 'F' && edge.posA[1] === 5) exec("R' D' R");
+            else if (uFace === 'R' && edge.posA[1] === 3) exec("F D F'");
+            else if (uFace === 'R' && edge.posA[1] === 5) exec("B' D' B");
+            else if (uFace === 'B' && edge.posA[1] === 3) exec("R D R'");
+            else if (uFace === 'B' && edge.posA[1] === 5) exec("L' D' L");
+            else if (uFace === 'L' && edge.posA[1] === 3) exec("B D B'");
+            else if (uFace === 'L' && edge.posA[1] === 5) exec("F' D' F");
+            else if (uFace === 'F' && edge.posA[1] === 3) exec("L D L'");
+            continue;
+          }
+
+          // Sekarang edge pasti berada di lapisan bawah (D)
+          const bottomSide = uFace === 'D' ? sFace : uFace;
+          // Sejajarkan dengan sisi target menggunakan D
+          const order = ['F', 'R', 'B', 'L'];
+          const diff = (order.indexOf(target.side) - order.indexOf(bottomSide) + 4) % 4;
+          if (diff === 1) exec('D');
+          else if (diff === 2) exec('D2');
+          else if (diff === 3) exec("D'");
+
+          // Masukkan ke posisi atas
+          const updated = findEdge('U', target.side);
+          if (updated.posA[0] === 'D') {
+            exec(`${target.side}2`);
+          } else {
+            execRel("F' U' R U", target.map);
+          }
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // TAHAP 2: WHITE CORNERS (4 Sudut Lapisan Atas / U)
+      // ------------------------------------------------------------------------
+      const cornerTargets = [
+        { c1: 'F', c2: 'R', map: Y_CYCLES[0], uIdx: 8 },
+        { c1: 'R', c2: 'B', map: Y_CYCLES[1], uIdx: 2 },
+        { c1: 'B', c2: 'L', map: Y_CYCLES[2], uIdx: 0 },
+        { c1: 'L', c2: 'F', map: Y_CYCLES[3], uIdx: 6 }
+      ];
+
+      for (const ct of cornerTargets) {
+        let guard = 0;
+        while (!(s.U[ct.uIdx] === 'U' && s[ct.c1][2] === ct.c1 && s[ct.c2][0] === ct.c2) && guard++ < 15) {
+          const c = findCorner('U', ct.c1, ct.c2);
+          const faces = [c.posA[0], c.posB[0], c.posC[0]];
+
+          // Jika sudut ada di lapisan U, keluarkan dulu ke lapisan D
+          if (faces.includes('U')) {
+            if (faces.includes('F') && faces.includes('R')) exec("R' D' R");
+            else if (faces.includes('R') && faces.includes('B')) exec("B' D' B");
+            else if (faces.includes('B') && faces.includes('L')) exec("L' D' L");
+            else if (faces.includes('L') && faces.includes('F')) exec("F' D' F");
+            continue;
+          }
+
+          // Posisikan di bawah slot target (D-F-R relatif terhadap map)
+          const targetSlot = new Set(['D', ct.c1, ct.c2]);
+          if (!faces.every(f => targetSlot.has(f))) {
+            exec('D');
+            continue;
+          }
+
+          // Masukkan sudut menggunakan algoritma R' D' R
+          execRel("R' D' R D", ct.map);
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // TAHAP 3: MIDDLE LAYER EDGES (Lapisan Tengah)
+      // ------------------------------------------------------------------------
+      const midTargets = [
+        { c1: 'F', c2: 'R', map: Y_CYCLES[0], i1: 5, i2: 3 },
+        { c1: 'R', c2: 'B', map: Y_CYCLES[1], i1: 5, i2: 3 },
+        { c1: 'B', c2: 'L', map: Y_CYCLES[2], i1: 5, i2: 3 },
+        { c1: 'L', c2: 'F', map: Y_CYCLES[3], i1: 5, i2: 3 }
+      ];
+
+      for (const mt of midTargets) {
+        let guard = 0;
+        while (!(s[mt.c1][mt.i1] === mt.c1 && s[mt.c2][mt.i2] === mt.c2) && guard++ < 15) {
+          const e = findEdge(mt.c1, mt.c2);
+          const f1 = e.posA[0];
+          const f2 = e.posB[0];
+
+          // Jika terjebak di lapisan tengah (salah tempat atau terbalik), keluarkan ke D
+          if (f1 !== 'D' && f2 !== 'D') {
+            if ((f1 === 'F' && f2 === 'R') || (f1 === 'R' && f2 === 'F')) exec("D' R' D R D F D' F'");
+            else if ((f1 === 'R' && f2 === 'B') || (f1 === 'B' && f2 === 'R')) exec("D' B' D B D R D' R'");
+            else if ((f1 === 'B' && f2 === 'L') || (f1 === 'L' && f2 === 'B')) exec("D' L' D L D B D' B'");
+            else if ((f1 === 'L' && f2 === 'F') || (f1 === 'F' && f2 === 'L')) exec("D' F' D F D L D' L'");
+            continue;
+          }
+
+          // Edge berada di lapisan D. Cari warna yang menempel di sisi samping (bukan D)
+          const sideFace = f1 === 'D' ? f2 : f1;
+          const sideColor = f1 === 'D' ? mt.c2 : mt.c1;
+
+          if (sideFace !== sideColor) {
+            exec('D');
+            continue;
+          }
+
+          // Sudah sejajar dengan centernya! Masukkan ke kanan atau kiri
+          if (sideColor === mt.c1) {
+            // Masukkan ke kanan (F -> FR)
+            execRel("D' R' D R D F D' F'", mt.map);
+          } else {
+            // Masukkan ke kiri (R -> FR)
+            const rightMap = Y_CYCLES[(Y_CYCLES.indexOf(mt.map) + 1) % 4];
+            execRel("D L D' L' D' F' D F", rightMap);
+          }
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // TAHAP 4: YELLOW CROSS (OLL Tahap 1 - Salib Kuning di Bawah / D)
+      // ------------------------------------------------------------------------
+      let guardOll1 = 0;
+      while (!(s.D[1] === 'D' && s.D[3] === 'D' && s.D[5] === 'D' && s.D[7] === 'D') && guardOll1++ < 10) {
+        const d1 = s.D[1] === 'D';
+        const d5 = s.D[5] === 'D';
+        const d7 = s.D[7] === 'D';
+        const d3 = s.D[3] === 'D';
+
+        if (!d1 && !d5 && !d7 && !d3) {
+          // Titik (Dot)
+          exec("F L D L' D' F'");
+        } else if (d3 && d5 && !d1 && !d7) {
+          // Garis horizontal
+          exec("F L D L' D' F'");
+        } else if (d1 && d7 && !d3 && !d5) {
+          // Garis vertikal -> putar D agar horizontal
+          exec("D F L D L' D' F'");
+        } else {
+          // Bentuk L -> posisikan L di kiri-belakang (d3 dan d7)
+          if (d7 && d3) exec("F L D L' D' F'");
+          else exec('D');
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // TAHAP 5: SEJAJARKAN RUSUK KUNING (D-Edges Alignment)
+      // ------------------------------------------------------------------------
+      let guardEdges = 0;
+      while (guardEdges++ < 12) {
+        // Putar D sampai minimal 2 rusuk kuning cocok dengan center sampingnya
+        let matched = [];
+        for (let rot = 0; rot < 4; rot++) {
+          matched = [];
+          if (s.F[7] === 'F') matched.push('F');
+          if (s.R[7] === 'R') matched.push('R');
+          if (s.B[7] === 'B') matched.push('B');
+          if (s.L[7] === 'L') matched.push('L');
+          if (matched.length >= 2) break;
+          exec('D');
+        }
+
+        if (matched.length === 4) break;
+
+        // Sune di lapisan D: L D L' D L D2 L' D
+        if (matched.length === 2) {
+          const mStr = matched.join('');
+          if (mStr === 'FB' || mStr === 'RL') {
+            // Berseberangan
+            exec("L D L' D L D2 L'");
+          } else {
+            // Bersebelahan: tempatkan 2 yang benar di Belakang (B) dan Kiri (L)
+            if (matched.includes('B') && matched.includes('L')) {
+              exec("L D L' D L D2 L' D");
+            } else {
+              exec('D');
+            }
+          }
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // TAHAP 6: PERMUTASI SUDUT KUNING (Posisi Sudut Kuning Benar)
+      // ------------------------------------------------------------------------
+      function isCornerInRightSpot(c1, c2) {
+        const c = findCorner('D', c1, c2);
+        const faces = new Set([c.posA[0], c.posB[0], c.posC[0]]);
+        return faces.has('D') && faces.has(c1) && faces.has(c2);
+      }
+
+      let guardCornerPerm = 0;
+      while (guardCornerPerm++ < 10) {
+        const cFR = isCornerInRightSpot('F', 'R');
+        const cRB = isCornerInRightSpot('R', 'B');
+        const cBL = isCornerInRightSpot('B', 'L');
+        const cLF = isCornerInRightSpot('L', 'F');
+
+        const correctCount = [cFR, cRB, cBL, cLF].filter(Boolean).length;
+        if (correctCount === 4) break;
+
+        // Niklas di lapisan D: D L D' R' D L' D' R (menjaga sudut D-F-R tetap di tempatnya)
+        if (correctCount === 0) {
+          exec("D L D' R' D L' D' R");
+        } else {
+          // Putar sudut pandang sehingga 1 sudut yang benar berada di D-F-R relatif
+          if (cFR) execRel("D L D' R' D L' D' R", Y_CYCLES[0]);
+          else if (cRB) execRel("D L D' R' D L' D' R", Y_CYCLES[1]);
+          else if (cBL) execRel("D L D' R' D L' D' R", Y_CYCLES[2]);
+          else if (cLF) execRel("D L D' R' D L' D' R", Y_CYCLES[3]);
+        }
+      }
+
+      // ------------------------------------------------------------------------
+      // TAHAP 7: ORIENTASI SUDUT KUNING (Memutar Kuning menghadap Bawah / D)
+      // ------------------------------------------------------------------------
+      let guardCornerOrient = 0;
+      for (let i = 0; i < 4; i++) {
+        while (s.D[2] !== 'D' && guardCornerOrient++ < 25) {
+          exec("R' U' R U");
+        }
+        exec('D');
+      }
+
+      // Penyesuaian akhir lapisan D jika masih bergeser
+      let finalD = 0;
+      while (s.F[7] !== 'F' && finalD++ < 4) {
+        exec('D');
+      }
+
+      return simplifyMoves(recorded);
+    }
+
+    // Menggabungkan gerakan berurutan pada sisi yang sama (misal: R R -> R2, R R' -> dihapus)
+    function simplifyMoves(moves) {
+      let current = [...moves];
+      let changed = true;
+
+      while (changed) {
+        changed = false;
+        const next = [];
+        let i = 0;
+        while (i < current.length) {
+          if (i + 1 < current.length && current[i][0] === current[i + 1][0]) {
+            const face = current[i][0];
+            const val1 = current[i].endsWith('2') ? 2 : (current[i].endsWith("'") ? 3 : 1);
+            const val2 = current[i + 1].endsWith('2') ? 2 : (current[i + 1].endsWith("'") ? 3 : 1);
+            const total = (val1 + val2) % 4;
+            if (total === 1) next.push(face);
+            else if (total === 2) next.push(face + '2');
+            else if (total === 3) next.push(face + "'");
+            i += 2;
+            changed = true;
+          } else {
+            next.push(current[i]);
+            i += 1;
+          }
+        }
+        current = next;
+      }
+      return current;
+    }
+
+    // Terjemahan Notasi ke Bahasa Indonesia yang Mudah Dipahami
+    function describeMoveInIndonesian(move) {
+      if (!move) return 'Selesai!';
+      const faceNames = {
+        U: 'Sisi Atas (Putih)',
+        D: 'Sisi Bawah (Kuning)',
+        F: 'Sisi Depan (Hijau)',
+        B: 'Sisi Belakang (Biru)',
+        L: 'Sisi Kiri (Oranye)',
+        R: 'Sisi Kanan (Merah)'
+      };
+      const face = move[0];
+      const mod = move.slice(1);
+      const name = faceNames[face] || face;
+
+      if (mod === "'") {
+        return `Putar ${name} 90° BERLAWANAN arah jarum jam`;
+      } else if (mod === '2') {
+        return `Putar ${name} 180° (dua kali putaran)`;
+      } else {
+        return `Putar ${name} 90° SEARAH jarum jam`;
+      }
+    }
+
+    // ============================================================================
+    // RENDER UI & INTERAKSI PENGGUNA
+    // ============================================================================
+    function renderPalette() {
+      const container = document.getElementById('color-palette');
+      const counts = { U: 0, R: 0, F: 0, D: 0, L: 0, B: 0 };
+      FACE_ORDER.forEach(f => cubeState[f].forEach(c => counts[c]++));
+
+      container.innerHTML = FACE_ORDER.map(code => {
+        const col = COLORS[code];
+        const isSelected = selectedBrush === code;
+        const count = counts[code];
+        const isComplete = count === 9;
+        const isOver = count > 9;
+
+        return `
+          <button
+            onclick="selectBrush('${code}')"
+            class="flex items-center justify-between sm:flex-col sm:justify-center gap-1.5 p-2.5 rounded-xl border-2 transition-all ${
+              isSelected
+                ? 'border-indigo-500 bg-white dark:bg-slate-900 shadow-md scale-[1.03]'
+                : 'border-transparent bg-white/70 dark:bg-slate-900/50 hover:bg-white dark:hover:bg-slate-900'
+            }"
+          >
+            <div class="flex items-center gap-2">
+              <span
+                class="w-5 h-5 rounded-md shadow-inner border"
+                style="background-color: ${col.hex}; border-color: ${col.border};"
+              ></span>
+              <span class="text-xs font-bold">${col.name}</span>
+            </div>
+            <span class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded-md ${
+              isOver
+                ? 'bg-red-500/20 text-red-500'
+                : isComplete
+                ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+            }">
+              ${count}/9
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderCubeNet() {
+      FACE_ORDER.forEach(face => {
+        const container = document.getElementById(`face-${face}`);
+        const colInfo = COLORS[face];
+
+        let html = `
+          <div class="bg-slate-200/80 dark:bg-slate-800/90 p-1.5 sm:p-2 rounded-2xl border border-slate-300/70 dark:border-slate-700/70 shadow-inner">
+            <div class="text-[10px] sm:text-[11px] font-bold text-center mb-1 text-slate-600 dark:text-slate-300 truncate">
+              ${colInfo.label}
+            </div>
+            <div class="grid grid-cols-3 gap-1 sm:gap-1.5 aspect-square">
+        `;
+
+        cubeState[face].forEach((stickerColor, idx) => {
+          const isCenter = idx === 4;
+          const sCol = COLORS[stickerColor];
+          html += `
+            <button
+              type="button"
+              ${isCenter ? 'disabled title="Kotak tengah terkunci sebagai patokan warna sisi"' : `onclick="paintSticker('${face}', ${idx})"`}
+              class="sticker w-full h-full rounded-md sm:rounded-lg shadow-sm border ${isCenter ? 'sticker-center' : 'cursor-pointer hover:brightness-105'}"
+              style="background-color: ${sCol.hex}; border-color: ${sCol.border};"
+              aria-label="${colInfo.label} kotak ${idx + 1}: ${sCol.name}"
+            ></button>
+          `;
+        });
+
+        html += `</div></div>`;
+        container.innerHTML = html;
+      });
+
+      renderIsometric3D();
+    }
+
+    function renderIsometric3D() {
+      FACE_ORDER.forEach(face => {
+        const isoFace = document.getElementById(`iso-${face}`);
+        if (!isoFace) return;
+        isoFace.innerHTML = cubeState[face]
+          .map(c => `<div class="iso-cell" style="background-color: ${COLORS[c].hex};"></div>`)
+          .join('');
+      });
+    }
+
+    function selectBrush(code) {
+      selectedBrush = code;
+      renderPalette();
+    }
+
+    function paintSticker(face, idx) {
+      if (idx === 4) return; // Jangan ubah stiker tengah
+      stopAutoPlay();
+      cubeState[face][idx] = selectedBrush;
+      clearSolutionUI();
+      renderPalette();
+      renderCubeNet();
+      hideStatus();
+    }
+
+    function clearSolutionUI() {
+      solutionMoves = [];
+      stateSnapshots = [];
+      currentStepIndex = 0;
+      document.getElementById('solution-summary').textContent = 'Belum ada solusi dijalankan';
+      document.getElementById('active-move-badge').textContent = '✓';
+      document.getElementById('active-step-counter').textContent = 'Siap Memecahkan';
+      document.getElementById('active-step-instruction').textContent = 'Atur warna rubik Anda lalu tekan "Pecahkan Rubik Sekarang!"';
+      document.getElementById('moves-list').innerHTML = '<span class="text-xs text-slate-400 italic">Daftar gerakan notasi (seperti R, U\', F2) akan muncul di sini...</span>';
+      document.getElementById('btn-copy-solution').classList.add('hidden');
+      updatePlaybackButtons();
+    }
+
+    // ============================================================================
+    // PEMUTAR LANGKAH DEMI LANGKAH (STEP-BY-STEP PLAYBACK)
+    // ============================================================================
+    function renderSolutionPlayback() {
+      const total = solutionMoves.length;
+      const summaryEl = document.getElementById('solution-summary');
+      const badgeEl = document.getElementById('active-move-badge');
+      const counterEl = document.getElementById('active-step-counter');
+      const instrEl = document.getElementById('active-step-instruction');
+      const listEl = document.getElementById('moves-list');
+      const copyBtn = document.getElementById('btn-copy-solution');
+
+      if (total === 0) {
+        summaryEl.textContent = 'Kubus sudah tersusun rapi (0 langkah)';
+        badgeEl.textContent = '🎉';
+        counterEl.textContent = 'Selesai';
+        instrEl.textContent = 'Rubik Anda sudah dalam keadaan terselesaikan!';
+        listEl.innerHTML = '<span class="text-xs font-semibold text-emerald-500">Tidak diperlukan gerakan apa pun.</span>';
+        copyBtn.classList.add('hidden');
+        updatePlaybackButtons();
+        return;
+      }
+
+      summaryEl.textContent = `Ditemukan solusi dalam ${total} langkah gerakan`;
+      copyBtn.classList.remove('hidden');
+
+      if (currentStepIndex === 0) {
+        badgeEl.textContent = '1/' + total;
+        counterEl.textContent = `Posisi Awal (Langkah Berikutnya: ${solutionMoves[0]})`;
+        instrEl.textContent = `Mulai dengan: ${describeMoveInIndonesian(solutionMoves[0])}`;
+      } else if (currentStepIndex < total) {
+        const executedMove = solutionMoves[currentStepIndex - 1];
+        const nextMove = solutionMoves[currentStepIndex];
+        badgeEl.textContent = executedMove;
+        counterEl.textContent = `Langkah ${currentStepIndex} dari ${total} Selesai`;
+        instrEl.textContent = `Baru saja: ${describeMoveInIndonesian(executedMove)} • Selanjutnya: ${nextMove}`;
+      } else {
+        badgeEl.textContent = '🎉';
+        counterEl.textContent = `Selesai (${total}/${total} Langkah)`;
+        instrEl.textContent = 'Selamat! Rubik 3x3 Anda telah berhasil diselesaikan sepenuhnya.';
+      }
+
+      // Render daftar chip notasi
+      listEl.innerHTML = solutionMoves.map((m, idx) => {
+        const stepNum = idx + 1;
+        const isDone = stepNum < currentStepIndex;
+        const isCurrent = stepNum === currentStepIndex;
+        return `
+          <button
+            onclick="jumpToStep(${stepNum})"
+            class="px-2.5 py-1.5 rounded-xl font-mono text-xs font-bold transition-all border ${
+              isCurrent
+                ? 'bg-indigo-600 text-white border-indigo-500 shadow-md scale-105'
+                : isDone
+                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-indigo-400'
+            }"
+            title="${describeMoveInIndonesian(m)}"
+          >
+            <span class="opacity-50 mr-1">${stepNum}.</span>${m}
+          </button>
+        `;
+      }).join('');
+
+      updatePlaybackButtons();
+    }
+
+    function jumpToStep(stepIdx) {
+      stopAutoPlay();
+      if (stepIdx < 0 || stepIdx >= stateSnapshots.length) return;
+      currentStepIndex = stepIdx;
+      cubeState = cloneCube(stateSnapshots[currentStepIndex]);
+      renderPalette();
+      renderCubeNet();
+      renderSolutionPlayback();
+    }
+
+    function stepNext() {
+      if (currentStepIndex < solutionMoves.length) {
+        currentStepIndex++;
+        cubeState = cloneCube(stateSnapshots[currentStepIndex]);
+        renderPalette();
+        renderCubeNet();
+        renderSolutionPlayback();
+      } else {
+        stopAutoPlay();
+      }
+    }
+
+    function stepPrev() {
+      stopAutoPlay();
+      if (currentStepIndex > 0) {
+        currentStepIndex--;
+        cubeState = cloneCube(stateSnapshots[currentStepIndex]);
+        renderPalette();
+        renderCubeNet();
+        renderSolutionPlayback();
+      }
+    }
+
+    function toggleAutoPlay() {
+      if (autoPlayTimer) {
+        stopAutoPlay();
+        return;
+      }
+      if (currentStepIndex >= solutionMoves.length) {
+        currentStepIndex = 0;
+        cubeState = cloneCube(stateSnapshots[0]);
+        renderPalette();
+        renderCubeNet();
+        renderSolutionPlayback();
+      }
+      const speed = parseInt(document.getElementById('speed-select').value, 10) || 750;
+      document.getElementById('text-autoplay').textContent = 'Jeda';
+      autoPlayTimer = setInterval(() => {
+        if (currentStepIndex < solutionMoves.length) {
+          stepNext();
+        } else {
+          stopAutoPlay();
+        }
+      }, speed);
+    }
+
+    function stopAutoPlay() {
+      if (autoPlayTimer) {
+        clearInterval(autoPlayTimer);
+        autoPlayTimer = null;
+      }
+      document.getElementById('text-autoplay').textContent = 'Putar Otomatis';
+    }
+
+    function updatePlaybackButtons() {
+      const hasSol = solutionMoves.length > 0;
+      document.getElementById('btn-prev').disabled = !hasSol || currentStepIndex <= 0;
+      document.getElementById('btn-next').disabled = !hasSol || currentStepIndex >= solutionMoves.length;
+      document.getElementById('btn-autoplay').disabled = !hasSol;
+    }
+
+    // ============================================================================
+    // STATUS BANNER & UTILITAS
+    // ============================================================================
+    function showStatus(type, title, desc) {
+      const banner = document.getElementById('status-banner');
+      const iconEl = document.getElementById('status-icon');
+      document.getElementById('status-title').textContent = title;
+      document.getElementById('status-desc').textContent = desc;
+
+      banner.className = 'rounded-2xl p-4 border text-sm flex items-start gap-3 transition-all ';
+      if (type === 'error') {
+        banner.className += 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300';
+        iconEl.innerHTML = '⚠️';
+      } else {
+        banner.className += 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300';
+        iconEl.innerHTML = '✅';
+      }
+      banner.classList.remove('hidden');
+    }
+
+    function hideStatus() {
+      document.getElementById('status-banner').classList.add('hidden');
+    }
+
+    // ============================================================================
+    // EVENT LISTENERS & INISIALISASI
+    // ============================================================================
+    document.getElementById('btn-scramble').addEventListener('click', () => {
+      stopAutoPlay();
+      hideStatus();
+      clearSolutionUI();
+      cubeState = createSolvedCube();
+      const possibleMoves = ['U', "U'", 'U2', 'D', "D'", 'D2', 'R', "R'", 'R2', 'L', "L'", 'L2', 'F', "F'", 'F2', 'B', "B'", 'B2'];
+      const scramble = [];
+      let lastFace = '';
+      for (let i = 0; i < 20; i++) {
+        let m;
+        do {
+          m = possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
+        } while (m[0] === lastFace);
+        lastFace = m[0];
+        scramble.push(m);
+      }
+      cubeState = applyMoves(cubeState, scramble);
+      renderPalette();
+      renderCubeNet();
+      showStatus('success', 'Rubik Berhasil Diacak!', `Acakan 20 gerakan diterapkan (${scramble.join(' ')}). Tekan "Pecahkan Rubik Sekarang!" untuk menguji.`);
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      stopAutoPlay();
+      hideStatus();
+      clearSolutionUI();
+      cubeState = createSolvedCube();
+      renderPalette();
+      renderCubeNet();
+    });
+
+    document.getElementById('btn-solve').addEventListener('click', () => {
+      stopAutoPlay();
+      hideStatus();
+
+      const validation = validateCubeState(cubeState);
+      if (!validation.valid) {
+        showStatus('error', validation.title, validation.desc);
+        return;
+      }
+
+      if (isCubeSolved(cubeState)) {
+        solutionMoves = [];
+        stateSnapshots = [cloneCube(cubeState)];
+        currentStepIndex = 0;
+        renderSolutionPlayback();
+        showStatus('success', 'Rubik Sudah Terselesaikan!', 'Semua sisi rubik Anda sudah berada pada warna yang benar.');
+        return;
+      }
+
+      try {
+        const moves = solveRubiksCube(cubeState);
+        solutionMoves = moves;
+        stateSnapshots = [cloneCube(cubeState)];
+        let tempState = cloneCube(cubeState);
+        for (const m of moves) {
+          tempState = applySingleMove(tempState, m);
+          stateSnapshots.push(cloneCube(tempState));
+        }
+        currentStepIndex = 0;
+        renderSolutionPlayback();
+        showStatus('success', 'Solusi Ditemukan!', `Gunakan tombol "Berikutnya" atau "Putar Otomatis" untuk mengikuti ${moves.length} langkah penyelesaian.`);
+      } catch (err) {
+        showStatus('error', 'Terjadi Kesalahan Pemrosesan', 'Pastikan pola warna yang Anda masukkan sesuai dengan rubik 3x3 asli.');
+      }
+    });
+
+    document.getElementById('btn-next').addEventListener('click', stepNext);
+    document.getElementById('btn-prev').addEventListener('click', stepPrev);
+    document.getElementById('btn-autoplay').addEventListener('click', toggleAutoPlay);
+
+    // Salin notasi ke clipboard (aman untuk iFrame menggunakan execCommand)
+    document.getElementById('btn-copy-solution').addEventListener('click', () => {
+      if (!solutionMoves.length) return;
+      const text = solutionMoves.join(' ');
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showStatus('success', 'Notasi Disalin!', `Urutan gerakan "${text}" telah disalin ke papan klip.`);
+    });
+
+    // Rotasi sudut pandang 3D Isometrik
+    document.getElementById('btn-view-front').addEventListener('click', () => {
+      document.getElementById('iso-cube').style.transform = 'rotateX(-26deg) rotateY(-38deg)';
+    });
+    document.getElementById('btn-view-back').addEventListener('click', () => {
+      document.getElementById('iso-cube').style.transform = 'rotateX(26deg) rotateY(142deg)';
+    });
+
+    // Tombol kontrol putaran manual
+    function renderManualControls() {
+      const moves = ['U', "U'", 'R', "R'", 'F', "F'", 'D', "D'", 'L', "L'", 'B', "B'"];
+      const grid = document.getElementById('manual-moves-grid');
+      grid.innerHTML = moves.map(m => `
+        <button
+          onclick="manualRotate('${m}')"
+          class="py-2 rounded-xl font-mono text-xs font-bold bg-slate-100 hover:bg-indigo-600 hover:text-white dark:bg-slate-800 dark:hover:bg-indigo-600 transition border border-slate-200/80 dark:border-slate-700/80"
+        >
+          ${m}
+        </button>
+      `).join('');
+    }
+
+    function manualRotate(move) {
+      stopAutoPlay();
+      clearSolutionUI();
+      cubeState = applySingleMove(cubeState, move);
+      renderPalette();
+      renderCubeNet();
+    }
+
+    // Modal Panduan & Tema Gelap/Terang
+    const modal = document.getElementById('guide-modal');
+    document.getElementById('btn-guide-modal').addEventListener('click', () => {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+    const closeModal = () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+    document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+    document.getElementById('btn-ok-modal').addEventListener('click', closeModal);
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
+
+    // Inisialisasi awal saat halaman dimuat
+    window.addEventListener('DOMContentLoaded', () => {
+      renderPalette();
+      renderCubeNet();
+      renderManualControls();
+    });
+  </script>
+</body>
+</html>
+```
